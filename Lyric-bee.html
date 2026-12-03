@@ -1,0 +1,502 @@
+<title>Lyric Bee</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;700&display=swap">
+<style>
+/* Layout: one stage column. Players bar on top, lyric board with the clock beside it, control bar below. Songs and Setup are separate tabs. */
+:root{
+  --bg:#14110c; --surface:#1e1a12; --surface2:#2a2417; --fg:#f6ecd6; --muted:#b5a888;
+  --line:#3a3223; --line2:#4a4130; --honey:#f5b414; --honey-ink:#1a1400; --honey-text:#f5b414;
+  --good:#5bd38a; --bad:#ff7060; --hex:rgba(245,180,20,.07);
+  --display:'Bowlby One','Arial Black',Impact,sans-serif; --body:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'DM Mono',ui-monospace,Menlo,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){
+  --bg:#fbf5e6; --surface:#ffffff; --surface2:#f3e9cf; --fg:#211a0c; --muted:#6c5f43;
+  --line:#e2d6b4; --line2:#cdbd8f; --honey:#f0aa00; --honey-ink:#1a1400; --honey-text:#8a5800;
+  --good:#1f8a50; --bad:#c4372a; --hex:rgba(200,140,0,.08); color-scheme:light}}
+:root[data-theme="light"]{
+  --bg:#fbf5e6; --surface:#ffffff; --surface2:#f3e9cf; --fg:#211a0c; --muted:#6c5f43;
+  --line:#e2d6b4; --line2:#cdbd8f; --honey:#f0aa00; --honey-ink:#1a1400; --honey-text:#8a5800;
+  --good:#1f8a50; --bad:#c4372a; --hex:rgba(200,140,0,.08); color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--body);padding-block:12px 40px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1040px;margin:0 auto}
+button,input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--honey);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-block:10px 18px}
+.brand{display:flex;align-items:center;gap:10px;font:400 26px/1 var(--display);letter-spacing:.01em}
+.brand svg{width:34px;height:34px;flex:none}
+.tabs{display:flex;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:4px}
+.tabs button{border:0;background:none;padding:8px 18px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:500}
+.tabs button.on{background:var(--honey);color:var(--honey-ink);font-weight:700}
+.btn{border:1px solid var(--line2);background:var(--surface2);padding:10px 18px;border-radius:10px;cursor:pointer;font-weight:700}
+.btn:hover{border-color:var(--honey)}
+.btn.primary,.btn.xl{background:var(--honey);color:var(--honey-ink);border-color:var(--honey)}
+.btn.xl{font-size:19px;padding:15px 30px;border-radius:12px;font-family:var(--display);font-weight:400;letter-spacing:.02em}
+.btn.good{background:var(--good);color:#06180d;border-color:var(--good)}
+.btn.bad{background:var(--bad);color:#1f0603;border-color:var(--bad)}
+.btn.ghost{background:none}
+.btn.sm{padding:6px 12px;font-size:14px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.eyebrow{font:500 12px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--honey-text)}
+/* stage */
+.players{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.pl{display:flex;align-items:baseline;gap:12px;padding:8px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface);min-width:0}
+.pl.on{border-color:var(--honey);box-shadow:0 0 0 2px var(--honey) inset}
+.pn{font-weight:700;overflow-wrap:anywhere}
+.ps{font:500 22px/1 var(--mono);color:var(--honey-text);font-variant-numeric:tabular-nums}
+.stagegrid{display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:14px;align-items:stretch}
+.board{min-height:340px;border:1px solid var(--line);border-radius:18px;padding:28px clamp(16px,4vw,40px);display:flex;flex-direction:column;justify-content:center;gap:14px;min-width:0;
+  background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='97' viewBox='0 0 56 97'%3E%3Cpath d='M28 2l26 15v30L28 62 2 47V17z M28 64l0 0 M28 95V62M2 80l26-15 26 15' fill='none' stroke='%23f5b414' stroke-opacity='.09' stroke-width='1.5'/%3E%3C/svg%3E")}
+.board h2{font:400 clamp(34px,7vw,64px)/1 var(--display);margin:0;text-wrap:balance}
+.board p{margin:0;color:var(--muted);max-width:52ch}
+.ly{font:700 clamp(22px,4.2vw,40px)/1.45 var(--body);text-wrap:balance}
+.ly.sp{height:.6em}
+.bk{display:inline-block;vertical-align:baseline;min-width:3ch;height:1.05em;border-bottom:4px solid var(--honey);margin:0 .12em;position:relative;top:.12em}
+.bk.rev{height:auto;top:0;border-bottom-color:var(--honey);color:var(--honey-text);padding:0 .1em}
+.bk.rev.ok{color:var(--good);border-bottom-color:var(--good)}
+.bk.rev.miss{color:var(--bad);border-bottom-color:var(--bad)}
+.bin{background:var(--surface2);border:2px solid var(--honey);border-radius:8px;padding:2px 8px;font:700 .85em var(--body);margin:0 .1em;min-width:4ch;max-width:100%}
+.verdict{font:400 28px/1.2 var(--display)}
+.verdict.ok{color:var(--good)} .verdict.no{color:var(--bad)}
+.note{font-size:14px;color:var(--muted)}
+.clock{border:1px solid var(--line);background:var(--surface);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px}
+.clock[hidden]{display:none!important}
+.ring{width:150px;height:150px;position:relative}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}
+.ring .tr{stroke:var(--line)} .ring .fg{stroke:var(--honey);stroke-linecap:round;stroke-dasharray:339.292;stroke-dashoffset:0}
+.ring.low .fg{stroke:var(--bad)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font:500 52px/1 var(--mono);font-variant-numeric:tabular-nums}
+.prog{height:8px;border-radius:99px;background:var(--line);margin-top:14px;overflow:hidden}
+.prog[hidden]{display:none!important}
+.prog i{display:block;height:100%;width:0;background:var(--honey)}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.rank{display:grid;gap:8px;margin:4px 0}
+.rank div{display:flex;justify-content:space-between;gap:16px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--surface2);font-weight:700}
+.rank div:first-child{border-color:var(--honey)}
+/* songs + setup */
+.two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:18px;align-items:start}
+.panel{border:1px solid var(--line);background:var(--surface);border-radius:16px;padding:18px;min-width:0}
+.panel h3{margin:0 0 4px;font:700 18px/1.3 var(--body)}
+.panel+.panel{margin-top:14px}
+.drop{display:block;text-align:center;border:2px dashed var(--line2);border-radius:12px;padding:16px;cursor:pointer;color:var(--muted);margin-bottom:12px}
+.drop:hover,.drop.over{border-color:var(--honey);color:var(--fg)}
+.drop input{display:none}
+.songs{display:grid;gap:8px}
+.song{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--surface2)}
+.song.on{border-color:var(--honey);box-shadow:0 0 0 1px var(--honey) inset}
+.song b{overflow-wrap:anywhere}
+.song small{display:block;color:var(--muted);font:400 12px/1.4 var(--mono)}
+.song .mv{display:flex;gap:4px}
+.warn{color:var(--bad)}
+label.f{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--muted);margin-top:12px}
+.in{width:100%;background:var(--bg);border:1px solid var(--line2);border-radius:8px;padding:9px 11px;color:var(--fg)}
+textarea.in{min-height:130px;resize:vertical;font-size:16px;line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row.sp{justify-content:space-between}
+canvas#wave{width:100%;height:140px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:ew-resize}
+.times{display:flex;flex-wrap:wrap;gap:12px;font:500 14px var(--mono);color:var(--muted);margin:8px 0}
+.times input{width:6.5em;background:var(--bg);border:1px solid var(--line2);border-radius:6px;padding:4px 6px;font:500 14px var(--mono)}
+.hint{font-size:13px;color:var(--muted);margin:6px 0 0}
+.hint code{font-family:var(--mono);color:var(--honey-text)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:700;z-index:20;max-width:90vw}
+.toast[hidden]{display:none!important}
+.empty{color:var(--muted);padding:18px 4px}
+@media (max-width:760px){.stagegrid,.two{grid-template-columns:minmax(0,1fr)}.clock{flex-direction:row;justify-content:center}.ring{width:110px;height:110px}.ring b{font-size:38px}.board{min-height:280px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l16 9v18l-16 9L4 29V11z" fill="#f5b414"/><path d="M12 15h16M12 20h16M12 25h16" stroke="#1a1400" stroke-width="3.2" stroke-linecap="round"/></svg>
+      <span>Lyric Bee</span>
+    </div>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" data-tab="stage" class="on">Stage</button>
+      <button type="button" data-tab="songs">Songs</button>
+      <button type="button" data-tab="setup">Setup</button>
+    </nav>
+  </header>
+
+  <section id="tab-stage">
+    <div id="players" class="players"></div>
+    <div class="stagegrid">
+      <div class="board" id="board"></div>
+      <div class="clock" id="clock" hidden>
+        <div class="ring" id="ring"><svg viewBox="0 0 120 120"><circle class="tr" cx="60" cy="60" r="54"/><circle class="fg" id="arc" cx="60" cy="60" r="54"/></svg><b id="secs">10</b></div>
+        <span class="eyebrow" id="clockLbl">seconds</span>
+      </div>
+    </div>
+    <div class="prog" id="prog" hidden><i id="progbar"></i></div>
+    <div class="ctrls" id="ctrls"></div>
+  </section>
+
+  <section id="tab-songs" hidden>
+    <div class="two">
+      <div>
+        <div class="panel">
+          <h3>Playlist</h3>
+          <label class="drop" id="drop">Choose audio files or drop them here<input id="songfiles" type="file" accept="audio/*" multiple></label>
+          <div class="songs" id="songlist"></div>
+          <div class="row" style="margin-top:12px"><label class="row note"><input type="checkbox" id="shuffle"> Shuffle the order each show</label></div>
+        </div>
+      </div>
+      <div class="panel" id="editor"></div>
+    </div>
+  </section>
+
+  <section id="tab-setup" hidden>
+    <div class="two">
+      <div>
+        <div class="panel">
+          <h3>Intro song</h3>
+          <p class="hint" style="margin:0 0 10px">Plays when you start the show. Leave empty to use the built-in fanfare.</p>
+          <div class="row"><label class="btn sm" style="cursor:pointer">Choose file<input id="introfile" type="file" accept="audio/*" hidden></label>
+            <button class="btn sm ghost" type="button" data-set="introtest">Test</button>
+            <button class="btn sm ghost" type="button" data-set="introclear">Clear</button></div>
+          <p class="note" id="introname"></p>
+        </div>
+        <div class="panel">
+          <h3>Timer music</h3>
+          <p class="hint" style="margin:0 0 10px">Plays while the contestant sings the missing words. It loops if it is shorter than the timer. Leave empty for a ticking clock.</p>
+          <div class="row"><label class="btn sm" style="cursor:pointer">Choose file<input id="timerfile" type="file" accept="audio/*" hidden></label>
+            <button class="btn sm ghost" type="button" data-set="timertest">Test</button>
+            <button class="btn sm ghost" type="button" data-set="timerclear">Clear</button></div>
+          <p class="note" id="timername"></p>
+        </div>
+      </div>
+      <div>
+        <div class="panel">
+          <h3>Round</h3>
+          <label class="f">Seconds to sing the missing words<input class="in" id="timersecs" type="number" min="3" max="60" step="1"></label>
+        </div>
+        <div class="panel">
+          <h3>Contestants</h3>
+          <div id="plist" class="songs"></div>
+          <div class="row" style="margin-top:12px"><button class="btn sm" type="button" data-set="addplayer">Add contestant</button></div>
+        </div>
+        <div class="panel">
+          <h3>Save and move your show</h3>
+          <p class="hint" style="margin:0 0 10px">Packs your songs, trims, lyrics, intro, timer music and settings into one file. Copy it to another PC and open it in a browser. Nothing to install.</p>
+          <div class="row">
+            <button class="btn sm primary" type="button" data-set="exphtml">Download playable file (.html)</button>
+            <button class="btn sm" type="button" data-set="expjson">Download backup (.json)</button>
+            <label class="btn sm ghost" style="cursor:pointer">Import a show file<input id="importfile" type="file" accept=".html,.json,application/json,text/html" hidden></label>
+          </div>
+          <p class="note" id="packsize"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script id="app">
+(function(){
+'use strict';
+const PRISTINE='<!doctype html>\n'+document.documentElement.outerHTML;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+const fmt=t=>{t=Math.max(0,t);const m=Math.floor(t/60);return m+':'+(t-m*60).toFixed(1).padStart(4,'0')};
+const norm=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\p{L}\p{N}\s']/gu,'').replace(/\s+/g,' ').trim();
+
+/* ---------- state ---------- */
+const S={songs:[],players:[{name:'Contestant 1',score:0},{name:'Contestant 2',score:0}],timerSecs:10,shuffle:false,
+  introName:'',timerName:'',tab:'stage',sel:null,phase:'idle',queue:[],qi:-1,active:0,answers:[],typedAll:false,verdict:null};
+const buffers={},raw={}; let introBuf=null,timerBuf=null;
+const songById=id=>S.songs.find(s=>s.id===id);
+const curSong=()=>songById(S.queue[S.qi]);
+const uid=()=>Math.random().toString(36).slice(2,10);
+
+/* ---------- storage (best effort) ---------- */
+let dbp=null;
+function db(){if(!dbp)dbp=new Promise((res,rej)=>{try{const r=indexedDB.open('lyricbee',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}});return dbp}
+async function kvGet(k){try{const d=await db();return await new Promise((res,rej)=>{const q=d.transaction('kv').objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}catch(e){return undefined}}
+async function kvSet(k,v){try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+async function kvDel(k){try{const d=await db();await new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').delete(k);t.oncomplete=res;t.onerror=()=>rej(t.error)})}catch(e){}}
+let saveT=null;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>kvSet('meta',{seeded:true,timerSecs:S.timerSecs,shuffle:S.shuffle,introName:S.introName,timerName:S.timerName,
+  players:S.players.map(p=>({name:p.name})),songs:S.songs.map(s=>({id:s.id,title:s.title,artist:s.artist,lyrics:s.lyrics,start:s.start,end:s.end,demo:!!s.demo}))}),400)}
+
+/* ---------- audio ---------- */
+let ctx=null;
+function ac(){if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume();return ctx}
+let cur=null;
+function stopMusic(){if(cur){cur.src.onended=null;try{cur.src.stop()}catch(e){}try{cur.gain.disconnect()}catch(e){}cur=null}}
+function playBuf(buf,o){o=o||{};const c=ac();stopMusic();
+  const start=o.start||0,vol=o.vol==null?1:o.vol,loop=!!o.loop;
+  const dur=Math.max(.1,Math.min(o.end==null?buf.duration:o.end,buf.duration)-start);
+  const src=c.createBufferSource();src.buffer=buf;src.loop=loop;
+  const g=c.createGain();g.gain.value=vol;src.connect(g);g.connect(c.destination);
+  const t0=c.currentTime;
+  if(loop)src.start(0,start);else{src.start(0,start,dur);g.gain.setValueAtTime(vol,t0+Math.max(0,dur-.12));g.gain.linearRampToValueAtTime(0,t0+dur)}
+  const me={src,gain:g,t0,dur,start};cur=me;
+  src.onended=()=>{if(cur===me){cur=null;if(o.onend)o.onend()}};
+  return me}
+function tone(f,at,d,type,vol){const c=ac(),o=c.createOscillator(),g=c.createGain();o.type=type||'sine';o.frequency.value=f;
+  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol||.2,at+.01);g.gain.exponentialRampToValueAtTime(.0001,at+d);
+  o.connect(g);g.connect(c.destination);o.start(at);o.stop(at+d+.02)}
+function fanfare(){const c=ac(),t=c.currentTime+.05;[[392,0],[523.25,.16],[659.25,.32],[783.99,.48],[1046.5,.7]].forEach(([f,d],i)=>tone(f,t+d,i===4?1.1:.28,'triangle',.22));tone(523.25,t+.7,1.1,'sine',.12);tone(659.25,t+.7,1.1,'sine',.12)}
+function ding(){const t=ac().currentTime+.02;tone(880,t,.4,'sine',.25);tone(1318.5,t+.12,.7,'sine',.22)}
+function buzzer(){const t=ac().currentTime+.02;tone(110,t,.8,'sawtooth',.25);tone(116,t,.8,'square',.12)}
+function tickSfx(hi){tone(hi?1400:900,ac().currentTime+.01,.06,'square',hi?.12:.07)}
+
+function makeDemo(){const sr=22050,notes=[[261.63,.5],[261.63,.5],[392,.5],[392,.5],[440,.5],[440,.5],[392,1]];
+  const n=Math.floor(notes.reduce((a,x)=>a+x[1],0)*sr),b=ac().createBuffer(1,n,sr),d=b.getChannelData(0);let p=0;
+  notes.forEach(([f,len])=>{const m=Math.floor(len*sr);for(let i=0;i<m;i++){const t=i/sr,e=Math.exp(-2.6*t)*Math.min(1,i/200);d[p+i]=.5*e*(Math.sin(2*Math.PI*f*t)+.3*Math.sin(4*Math.PI*f*t)+.1*Math.sin(6*Math.PI*f*t))}p+=m});return b}
+function peaksOf(buf,n){n=n||700;const d=buf.getChannelData(0),bs=Math.max(1,Math.floor(d.length/n)),out=new Float32Array(n);let mx=0.0001;
+  for(let i=0;i<n;i++){let m=0;for(let j=i*bs,e=Math.min(d.length,j+bs);j<e;j++){const v=Math.abs(d[j]);if(v>m)m=v}out[i]=m;if(m>mx)mx=m}
+  for(let i=0;i<n;i++)out[i]/=mx;return out}
+async function decode(bytes){return ac().decodeAudioData(bytes.slice(0))}
+async function loadSongBuf(id,bytes){const buf=await decode(bytes);buffers[id]={buf,peaks:peaksOf(buf)};raw[id]=bytes;return buf}
+
+/* ---------- lyrics ---------- */
+function parse(text){return String(text||'').split('\n').map(line=>line.trim()===''?null:line.split(/(\[[^\]]*\])/).filter(x=>x!=='').map(x=>x[0]==='['&&x.slice(-1)===']'?{a:x.slice(1,-1).trim()}:x))}
+const blanksOf=s=>parse(s.lyrics).flat().filter(t=>t&&typeof t==='object');
+function lyricHTML(song,mode){let bi=0;return parse(song.lyrics).map(line=>{if(!line)return'<div class="ly sp"></div>';
+  return'<div class="ly">'+line.map(t=>{if(typeof t==='string')return esc(t);const i=bi++,w=Math.max(4,t.a.length+1);
+    if(mode==='sing')return'<input class="bin" data-i="'+i+'" style="width:'+w+'ch" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Missing words '+(i+1)+'">';
+    if(mode==='reveal'){const typed=S.answers[i]||'';const cls=typed?(norm(typed)===norm(t.a)?'ok':'miss'):'';return'<span class="bk rev '+cls+'">'+esc(t.a)+'</span>'}
+    return'<span class="bk" style="width:'+w+'ch"></span>'}).join('')+'</div>'}).join('')}
+
+/* ---------- toast ---------- */
+let toastT=null;
+function toast(m){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,3200)}
+
+/* ---------- tabs ---------- */
+function setTab(t){S.tab=t;['stage','songs','setup'].forEach(n=>$('tab-'+n).hidden=n!==t);
+  document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  if(t!=='stage'&&S.phase==='listen'){stopMusic();S.phase='ready';S.qi--;renderStage()}
+  if(t==='songs'){renderSongs();drawWave()}if(t==='setup')renderSetup()}
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(b)setTab(b.dataset.tab)});
+
+/* ---------- stage ---------- */
+let raf=null,tmr=null;
+function updRing(left,total){const r=$('ring');$('secs').textContent=Math.ceil(left);$('arc').style.strokeDashoffset=String(339.292*(1-left/total));r.classList.toggle('low',left<=3&&left>0)}
+function setPhase(p){S.phase=p;renderStage()}
+function playable(){return S.songs.filter(s=>buffers[s.id]&&blanksOf(s).length)}
+function renderStage(){
+  const p=S.phase,s=p==='idle'||p==='done'?null:curSong(),n=S.queue.length;
+  $('players').innerHTML=S.players.map((q,i)=>'<div class="pl'+(i===S.active&&p!=='idle'&&p!=='done'?' on':'')+'"><span class="pn">'+esc(q.name)+'</span><span class="ps">'+q.score+'</span></div>').join('');
+  const clock=p==='listen'||p==='sing'||p==='judge';$('clock').hidden=!clock;$('prog').hidden=p!=='listen';
+  if(clock&&p!=='sing'){if(p==='listen')updRing(S.timerSecs,S.timerSecs);$('clockLbl').textContent=p==='judge'?'time’s up':'to sing'}
+  if(p==='sing')$('clockLbl').textContent='left';
+  let b='',c='';const who=esc(S.players[S.active].name);
+  if(p==='idle'){const pl=playable().length;
+    b='<span class="eyebrow">Sing the missing words</span><h2>Lyric Bee</h2><p>'+pl+' song'+(pl===1?'':'s')+' in the playlist, '+S.timerSecs+' seconds on the clock, '+S.players.length+' contestant'+(S.players.length===1?'':'s')+'.'+(pl?'':' Add songs with lyrics in the Songs tab to begin.')+'</p>';
+    c='<button class="btn xl" data-act="start"'+(pl?'':' disabled')+'>Start the show</button>'}
+  else if(p==='ready'){b='<span class="eyebrow">Song '+(S.qi+2)+' of '+n+'</span><h2>'+who+', you’re up</h2><p>Listen to the music. When it stops, sing the missing words before the clock runs out.</p>';
+    c='<button class="btn xl" data-act="next">Play the music</button><button class="btn ghost" data-act="mute">Stop intro</button>'}
+  else if(p==='listen'){b='<span class="eyebrow">Song '+(S.qi+1)+' of '+n+' &middot; '+who+'</span>'+lyricHTML(s,'listen');
+    c='<button class="btn" data-act="skip">Skip to singing</button>'}
+  else if(p==='sing'){b='<span class="eyebrow">'+who+', sing it now</span>'+lyricHTML(s,'sing')+'<span class="note">Typing is optional. Press Enter when you are done.</span>';
+    c='<button class="btn xl" data-act="done">Done singing</button>'}
+  else if(p==='judge'){b='<span class="eyebrow">'+esc(s.title||'Song')+(s.artist?' &middot; '+esc(s.artist):'')+'</span>'+lyricHTML(s,'reveal');
+    if(S.verdict===null){if(S.typedAll)b+='<span class="note">Every typed answer matches.</span>';
+      c='<button class="btn good" data-act="correct">Correct</button><button class="btn bad" data-act="wrong">Wrong</button><button class="btn ghost" data-act="orig">Hear the original</button>'}
+    else{b+='<div class="verdict '+(S.verdict?'ok':'no')+'">'+(S.verdict?'Correct! +1 for '+esc(S.judged):'Not this time.')+'</div>';
+      c='<button class="btn xl" data-act="advance">'+(S.qi+1>=n?'Final scores':'Next song')+'</button><button class="btn ghost" data-act="orig">Hear the original</button>'}}
+  else if(p==='done'){const r=S.players.slice().sort((a,z)=>z.score-a.score),tie=r.length>1&&r[0].score===r[1].score;
+    b='<span class="eyebrow">Final scores</span><h2>'+(tie?'It’s a tie':esc(r[0].name)+' wins')+'</h2><div class="rank">'+r.map(x=>'<div><span>'+esc(x.name)+'</span><span>'+x.score+'</span></div>').join('')+'</div>';
+    c='<button class="btn xl" data-act="again">Play again</button>'}
+  $('board').innerHTML=b;$('ctrls').innerHTML=c;
+  if(p==='sing'){const f=$('board').querySelector('.bin');if(f)f.focus()}}
+
+function startShow(){const ids=playable().map(s=>s.id);if(!ids.length){toast('Add a song with [bracketed] words first');return}
+  if(S.shuffle)for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  S.queue=ids;S.qi=-1;S.active=0;S.players.forEach(p=>p.score=0);S.verdict=null;
+  if(introBuf)playBuf(introBuf,{vol:.9});else fanfare();setPhase('ready')}
+function nextSong(){stopMusic();S.qi++;S.verdict=null;S.answers=[];const s=curSong(),b=buffers[s.id];
+  setPhase('listen');
+  const o=playBuf(b.buf,{start:s.start,end:s.end,onend:startSing});
+  cancelAnimationFrame(raf);const bar=$('progbar');
+  const loop=()=>{if(cur!==o||S.phase!=='listen')return;bar.style.width=clamp((ac().currentTime-o.t0)/o.dur,0,1)*100+'%';raf=requestAnimationFrame(loop)};loop()}
+function startSing(){cancelAnimationFrame(raf);stopMusic();setPhase('sing');const secs=S.timerSecs;
+  if(timerBuf)playBuf(timerBuf,{loop:true,vol:.9});
+  const t0=performance.now();let last=-1;updRing(secs,secs);
+  const tick=()=>{if(S.phase!=='sing')return;const el=(performance.now()-t0)/1000,left=Math.max(0,secs-el);updRing(left,secs);
+    if(!timerBuf){const w=Math.floor(el);if(w!==last&&left>0){last=w;tickSfx(left<=3)}}
+    if(left<=0){endSing(true);return}tmr=requestAnimationFrame(tick)};
+  tmr=requestAnimationFrame(tick)}
+function fadeOut(sec){if(!cur)return;const me=cur,c=ac(),g=me.gain.gain;g.cancelScheduledValues(c.currentTime);g.setValueAtTime(g.value,c.currentTime);g.linearRampToValueAtTime(0,c.currentTime+sec);me.src.onended=null;setTimeout(()=>{if(cur===me)stopMusic()},sec*1000+60)}
+function endSing(timeout){cancelAnimationFrame(tmr);tmr=null;if(timeout)fadeOut(1.5);else stopMusic();
+  const ins=[...document.querySelectorAll('#board .bin')];S.answers=ins.map(i=>i.value.trim());
+  const bl=blanksOf(curSong());S.typedAll=bl.length>0&&S.answers.length===bl.length&&bl.every((t,i)=>S.answers[i]&&norm(S.answers[i])===norm(t.a));
+  S.verdict=null;setPhase('judge');$('secs').textContent=timeout?'0':$('secs').textContent}
+function judge(ok){S.verdict=ok;S.judged=S.players[S.active].name;if(ok){S.players[S.active].score++;ding()}else buzzer();renderStage()}
+function advance(){stopMusic();S.active=(S.active+1)%S.players.length;
+  if(S.qi+1>=S.queue.length){fanfare();setPhase('done')}else{S.verdict=null;setPhase('ready')}}
+
+$('ctrls').addEventListener('click',e=>{const b=e.target.closest('button[data-act]');if(!b)return;ac();const a=b.dataset.act;
+  if(a==='start')startShow();else if(a==='next')nextSong();else if(a==='mute')stopMusic();
+  else if(a==='skip'){cancelAnimationFrame(raf);startSing()}
+  else if(a==='done')endSing(false);else if(a==='correct')judge(true);else if(a==='wrong')judge(false);
+  else if(a==='advance')advance();
+  else if(a==='orig'){const s=curSong();playBuf(buffers[s.id].buf,{start:s.start,end:Math.min(buffers[s.id].buf.duration,s.end+8)})}
+  else if(a==='again'){stopMusic();setPhase('idle')}});
+$('board').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('bin')){e.preventDefault();endSing(false)}});
+
+/* ---------- songs tab ---------- */
+function renderSongs(){const L=$('songlist');
+  L.innerHTML=S.songs.length?S.songs.map((s,i)=>{const nb=blanksOf(s).length;
+    return'<div class="song'+(s.id===S.sel?' on':'')+'" data-id="'+s.id+'"><div><b>'+esc(s.title||'Untitled')+'</b><small>'+fmt(s.end-s.start)+' clip &middot; '+(nb?nb+' blank'+(nb===1?'':'s'):'<span class="warn">no [blanks] yet</span>')+'</small></div>'+
+    '<div class="mv"><button class="btn sm ghost" data-mv="-1" data-id="'+s.id+'" aria-label="Move up"'+(i?'':' disabled')+'>&uarr;</button><button class="btn sm ghost" data-mv="1" data-id="'+s.id+'" aria-label="Move down"'+(i<S.songs.length-1?'':' disabled')+'>&darr;</button></div></div>'}).join(''):'<div class="empty">No songs yet. Add an audio file above.</div>';
+  $('shuffle').checked=S.shuffle}
+$('songlist').addEventListener('click',e=>{const mv=e.target.closest('button[data-mv]');
+  if(mv){e.stopPropagation();const i=S.songs.findIndex(s=>s.id===mv.dataset.id),j=i+Number(mv.dataset.mv);if(j>=0&&j<S.songs.length){[S.songs[i],S.songs[j]]=[S.songs[j],S.songs[i]];save();renderSongs()}return}
+  const r=e.target.closest('.song');if(r){stopMusic();S.sel=r.dataset.id;renderSongs();renderEditor()}});
+$('shuffle').addEventListener('change',e=>{S.shuffle=e.target.checked;save()});
+
+async function addFiles(files){for(const f of files){if(!/^audio\//.test(f.type)&&!/\.(mp3|wav|m4a|ogg|aac|flac|opus|webm)$/i.test(f.name)){toast(f.name+' is not an audio file');continue}
+  try{const bytes=await f.arrayBuffer(),id=uid();const buf=await loadSongBuf(id,bytes);
+    const s={id,title:f.name.replace(/\.[^.]+$/,''),artist:'',lyrics:'',start:0,end:Math.round(buf.duration*10)/10};
+    S.songs.push(s);await kvSet('b:'+id,bytes);S.sel=id;save()}catch(err){toast('Could not read '+f.name)}}
+  renderSongs();renderEditor()}
+$('songfiles').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value=''});
+const drop=$('drop');['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over')}));
+drop.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
+
+let prev=null,head=0,autoplay=true;
+function renderEditor(){const el=$('editor'),s=songById(S.sel);
+  if(!s){el.innerHTML='<h3>Song editor</h3><p class="empty">Select a song to set its clip and lyrics.</p>';return}
+  el.innerHTML='<h3>Song editor</h3>'+
+  '<label class="f">Title<input class="in" id="e-title" value="'+esc(s.title)+'"></label>'+
+  '<label class="f">Artist (shown after the answer)<input class="in" id="e-artist" value="'+esc(s.artist)+'"></label>'+
+  '<label class="f">Waveform: drag the START and STOP flags to trim. Click or drag anywhere else to move the black cursor and play from there.</label>'+
+  '<canvas id="wave"></canvas>'+
+  '<div class="times"><span id="e-head">Cursor 0:00.0</span><span>Start <input id="e-start" type="number" step="0.1" min="0"></span><span>Stop <input id="e-end" type="number" step="0.1" min="0"></span><span id="e-len"></span></div>'+
+  '<div class="row"><button class="btn sm" data-ed="clip">Play clip</button><button class="btn sm" data-ed="cursor">Play from cursor</button><button class="btn sm ghost" data-ed="next">Hear what follows</button><button class="btn sm ghost" data-ed="stop">Stop</button></div>'+
+  '<div class="row" style="margin-top:8px"><button class="btn sm ghost" data-ed="setstart">Set start at cursor</button><button class="btn sm ghost" data-ed="setstop">Set stop at cursor</button></div>'+
+  '<label class="row note" style="margin-top:8px"><input type="checkbox" id="e-auto"> Play when I release the cursor</label>'+
+  '<label class="f">Lyrics shown on screen<textarea class="in" id="e-lyrics" placeholder="Twinkle, twinkle, [little star]&#10;How I wonder what you are"></textarea></label>'+
+  '<p class="hint">Put the words the contestant must sing in <code>[square brackets]</code>. The music stops right before them.</p>'+
+  '<div class="row sp" style="margin-top:14px"><span></span><button class="btn sm bad" data-ed="del">Delete song</button></div>';
+  $('e-lyrics').value=s.lyrics;$('e-auto').checked=autoplay;head=s.start;prev=null;syncTimes();drawWave();bindWave()}
+function syncTimes(){const s=songById(S.sel);if(!s)return;$('e-start').value=s.start.toFixed(1);$('e-end').value=s.end.toFixed(1);$('e-len').textContent='Clip '+(s.end-s.start).toFixed(1)+' s of '+buffers[s.id].buf.duration.toFixed(1)+' s'}
+$('editor').addEventListener('input',e=>{const s=songById(S.sel);if(!s)return;const id=e.target.id;
+  if(id==='e-title')s.title=e.target.value;else if(id==='e-artist')s.artist=e.target.value;else if(id==='e-lyrics')s.lyrics=e.target.value;else return;save();renderSongs()});
+$('editor').addEventListener('change',e=>{if(e.target.id==='e-auto'){autoplay=e.target.checked;return}const s=songById(S.sel);if(!s)return;const d=buffers[s.id].buf.duration;
+  if(e.target.id==='e-start'){s.start=clamp(parseFloat(e.target.value)||0,0,s.end-.3)}else if(e.target.id==='e-end'){s.end=clamp(parseFloat(e.target.value)||d,s.start+.3,d)}else return;
+  syncTimes();drawWave();save();renderSongs()});
+$('editor').addEventListener('click',async e=>{const b=e.target.closest('button[data-ed]');if(!b)return;const s=songById(S.sel),bf=buffers[s.id].buf,a=b.dataset.ed;ac();
+  if(a==='clip')preview(s.start,s.end);else if(a==='next')preview(s.end,Math.min(bf.duration,s.end+8));else if(a==='stop'){stopMusic();prev=null;drawWave()}
+  else if(a==='cursor')preview(head,bf.duration);
+  else if(a==='setstart'){s.start=Math.round(clamp(head,0,s.end-.3)*10)/10;syncTimes();drawWave();save();renderSongs()}
+  else if(a==='setstop'){s.end=Math.round(clamp(head,s.start+.3,bf.duration)*10)/10;syncTimes();drawWave();save();renderSongs()}
+  else if(a==='del'){if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Tap again to delete';return}
+    stopMusic();S.songs=S.songs.filter(x=>x.id!==s.id);delete buffers[s.id];delete raw[s.id];kvDel('b:'+s.id);S.sel=null;save();renderSongs();renderEditor()}});
+function preview(from,to){const s=songById(S.sel),bd=buffers[s.id].buf.duration;
+  const o=playBuf(buffers[s.id].buf,{start:from,end:to,onend:()=>{if(prev&&prev.o===o){head=Math.min(to,bd);prev=null}drawWave()}});prev={o,from};
+  const loop=()=>{if(prev&&prev.o===o&&cur===o){head=Math.min(from+(ac().currentTime-o.t0),to);drawWave();requestAnimationFrame(loop)}};loop()}
+function drawWave(){const cv=$('wave'),s=songById(S.sel);if(!cv||!s||S.tab!=='songs')return;const b=buffers[s.id];if(!b)return;
+  const dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;if(cv.width!==Math.round(w*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
+  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  const cs=getComputedStyle(document.documentElement),honey=cs.getPropertyValue('--honey').trim(),dim=cs.getPropertyValue('--line2').trim(),fg=cs.getPropertyValue('--fg').trim();
+  const n=b.peaks.length,dur=b.buf.duration,x0=s.start/dur*w,x1=s.end/dur*w,bw=Math.max(1,w/n-.4);
+  for(let i=0;i<n;i++){const x=i/n*w,ph=Math.max(2,b.peaks[i]*h*.88);g.fillStyle=x>=x0&&x<=x1?honey:dim;g.fillRect(x,(h-ph)/2,bw,ph)}
+  const ink=cs.getPropertyValue('--honey-ink').trim();
+  g.fillStyle=honey;g.fillRect(x0-1.5,0,3,h);g.fillRect(x1-1.5,0,3,h);g.fillRect(x0-1.5,0,44,20);g.fillRect(x1-42.5,0,44,20);
+  g.fillStyle=ink;g.font='700 10px sans-serif';g.textBaseline='middle';g.textAlign='left';g.fillText('START',x0+4,10);g.textAlign='right';g.fillText('STOP',x1-4,10);
+  const hx=clamp(head,0,dur)/dur*w;g.fillStyle=fg;g.fillRect(hx-1,0,2,h);g.beginPath();g.moveTo(hx-7,h);g.lineTo(hx+7,h);g.lineTo(hx,h-11);g.closePath();g.fill();
+  const eh=$('e-head');if(eh)eh.textContent='Cursor '+fmt(head)}
+let drag=null,waveBound=null,wasPlaying=false;
+function bindWave(){const cv=$('wave');if(!cv||waveBound===cv)return;waveBound=cv;
+  const dur=()=>buffers[S.sel].buf.duration;
+  const tAt=e=>{const r=cv.getBoundingClientRect();return clamp((e.clientX-r.left)/r.width,0,1)*dur()};
+  cv.addEventListener('pointerdown',e=>{const s=songById(S.sel),r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,d=dur(),x0=s.start/d*r.width,x1=s.end/d*r.width;
+    const inS=y<=24&&x>=x0-8&&x<=x0+44,inE=y<=24&&x>=x1-44&&x<=x1+8;
+    drag=inS&&inE?(Math.abs(x-x0)<=Math.abs(x-x1)?'start':'end'):inS?'start':inE?'end':'head';
+    wasPlaying=!!(prev&&cur&&prev.o===cur);
+    if(drag==='head'&&wasPlaying){stopMusic();prev=null}
+    ac();cv.setPointerCapture(e.pointerId);mv(e)});
+  const mv=e=>{if(!drag)return;const s=songById(S.sel),t=Math.round(tAt(e)*10)/10;
+    if(drag==='head')head=tAt(e);else if(drag==='start')s.start=Math.min(t,s.end-.3);else s.end=Math.max(t,s.start+.3);
+    syncTimes();drawWave()};
+  cv.addEventListener('pointermove',mv);
+  const up=()=>{if(!drag)return;const was=drag;drag=null;
+    if(was==='head'){if(autoplay||wasPlaying)preview(head,dur())}else{save();renderSongs()}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}
+window.addEventListener('resize',drawWave);
+if(window.matchMedia)window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(drawWave,50));
+
+/* ---------- setup tab ---------- */
+function renderSetup(){let tot=0;Object.keys(raw).forEach(k=>{tot+=raw[k].byteLength||0});
+  $('packsize').textContent=tot?'Your music packs to about '+(tot*1.34/1048576).toFixed(1)+' MB.':'No uploaded music yet.';
+  $('introname').textContent=S.introName?'Loaded: '+S.introName:'Using the built-in fanfare.';
+  $('timername').textContent=S.timerName?'Loaded: '+S.timerName:'Using the ticking clock.';$('timersecs').value=S.timerSecs;
+  $('plist').innerHTML=S.players.map((p,i)=>'<div class="row"><input class="in" data-pi="'+i+'" value="'+esc(p.name)+'" aria-label="Contestant '+(i+1)+' name" style="flex:1;min-width:0"><button class="btn sm ghost" data-rm="'+i+'"'+(S.players.length>1?'':' disabled')+'>Remove</button></div>').join('')}
+$('timersecs').addEventListener('change',e=>{S.timerSecs=clamp(parseInt(e.target.value,10)||10,3,60);e.target.value=S.timerSecs;save();renderStage()});
+$('plist').addEventListener('input',e=>{const i=e.target.dataset.pi;if(i!==undefined){S.players[i].name=e.target.value||'Contestant '+(+i+1);save();renderStage()}});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('button[data-rm]');if(b&&S.players.length>1){S.players.splice(+b.dataset.rm,1);S.active=0;save();renderSetup();renderStage()}});
+async function pickAudio(file,key){if(!file)return;try{const bytes=await file.arrayBuffer(),buf=await decode(bytes);
+  if(key==='intro'){introBuf=buf;S.introName=file.name}else{timerBuf=buf;S.timerName=file.name}
+  raw[key]=bytes;await kvSet(key,bytes);save();renderSetup();toast('Loaded '+file.name)}catch(e){toast('Could not read that audio file')}}
+$('introfile').addEventListener('change',e=>{pickAudio(e.target.files[0],'intro');e.target.value=''});
+$('timerfile').addEventListener('change',e=>{pickAudio(e.target.files[0],'timer');e.target.value=''});
+document.getElementById('tab-setup').addEventListener('click',e=>{const b=e.target.closest('button[data-set]');if(!b)return;ac();const a=b.dataset.set;
+  if(a==='introtest'){introBuf?playBuf(introBuf,{vol:.9}):fanfare()}
+  else if(a==='timertest'){if(timerBuf)playBuf(timerBuf,{vol:.9,end:Math.min(timerBuf.duration,6)});else{const t=ac().currentTime;for(let i=0;i<4;i++)tone(900,t+i*.5,.06,'square',.08)}}
+  else if(a==='introclear'){stopMusic();introBuf=null;S.introName='';delete raw.intro;kvDel('intro');save();renderSetup()}
+  else if(a==='timerclear'){stopMusic();timerBuf=null;S.timerName='';delete raw.timer;kvDel('timer');save();renderSetup()}
+  else if(a==='exphtml')exportShow('html');else if(a==='expjson')exportShow('json');
+  else if(a==='addplayer'&&S.players.length<6){S.players.push({name:'Contestant '+(S.players.length+1),score:0});save();renderSetup();renderStage()}});
+
+/* ---------- save and move ---------- */
+function renderAll(){renderStage();renderSongs();renderEditor();renderSetup()}
+function b64(bytes){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(',')[1]||'');r.onerror=()=>rej(r.error);r.readAsDataURL(new Blob([bytes]))})}
+function unb64(s){const bin=atob(s),n=bin.length,u=new Uint8Array(n);for(let i=0;i<n;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+async function buildBundle(){const songs=[];
+  for(const s of S.songs){const o={id:s.id,title:s.title,artist:s.artist,lyrics:s.lyrics,start:s.start,end:s.end,demo:!!s.demo};
+    if(!s.demo){if(!raw[s.id])continue;o.audio=await b64(raw[s.id])}songs.push(o)}
+  const out={app:'lyric-bee',v:1,id:uid()+Date.now().toString(36),timerSecs:S.timerSecs,shuffle:S.shuffle,players:S.players.map(p=>({name:p.name})),songs};
+  if(raw.intro&&S.introName)out.intro={name:S.introName,audio:await b64(raw.intro)};
+  if(raw.timer&&S.timerName)out.timer={name:S.timerName,audio:await b64(raw.timer)};
+  return out}
+function saveBlob(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+async function exportShow(kind){toast('Packing your show...');
+  try{const json=JSON.stringify(await buildBundle()).replace(/<\//g,'<\\/');
+    if(kind==='json')saveBlob(new Blob([json],{type:'application/json'}),'lyric-bee-show.json');
+    else{let h=PRISTINE.replace(/<script type="application\/json" id="lb-bundle">[\s\S]*?<\/script>\s*/,'');
+      const i=h.indexOf('<script id="app">');if(i<0)throw new Error('no app tag');
+      h=h.slice(0,i)+'<script type="application/json" id="lb-bundle">'+json+'<\/script>\n'+h.slice(i);
+      saveBlob(new Blob([h],{type:'text/html'}),'lyric-bee-show.html')}
+    toast('Saved. Copy that file to the other PC and open it in a browser.')}
+  catch(e){toast('Could not build the file. Open the game from your saved copy and try again.')}}
+async function applyBundle(b){if(!b||b.app!=='lyric-bee'||!Array.isArray(b.songs))throw new Error('bad file');stopMusic();
+  S.songs.forEach(s=>{kvDel('b:'+s.id);delete buffers[s.id];delete raw[s.id]});S.songs=[];
+  S.timerSecs=b.timerSecs||10;S.shuffle=!!b.shuffle;if(b.players&&b.players.length)S.players=b.players.map(p=>({name:p.name,score:0}));
+  for(const s of b.songs){const o={id:s.id,title:s.title,artist:s.artist,lyrics:s.lyrics,start:s.start,end:s.end};
+    if(s.demo){S.songs.push(Object.assign(addDemo(),o,{demo:true}));continue}
+    if(!s.audio)continue;try{const by=unb64(s.audio);await loadSongBuf(o.id,by);kvSet('b:'+o.id,by);S.songs.push(o)}catch(e){}}
+  introBuf=null;timerBuf=null;S.introName='';S.timerName='';delete raw.intro;delete raw.timer;kvDel('intro');kvDel('timer');
+  if(b.intro&&b.intro.audio)try{const by=unb64(b.intro.audio);introBuf=await decode(by);S.introName=b.intro.name||'intro';raw.intro=by;kvSet('intro',by)}catch(e){}
+  if(b.timer&&b.timer.audio)try{const by=unb64(b.timer.audio);timerBuf=await decode(by);S.timerName=b.timer.name||'timer';raw.timer=by;kvSet('timer',by)}catch(e){}
+  S.sel=S.songs.length?S.songs[0].id:null;S.phase='idle';S.queue=[];S.qi=-1;S.active=0;save();renderAll()}
+$('importfile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const t=await f.text(),m=t.match(/id="lb-bundle">([\s\S]*?)<\/script>/);await applyBundle(JSON.parse(m?m[1]:t));toast('Imported '+S.songs.length+' song'+(S.songs.length===1?'':'s'))}
+  catch(err){toast('That is not a Lyric Bee show file')}});
+
+/* ---------- init ---------- */
+function addDemo(){const id='demo';buffers[id]={buf:makeDemo(),peaks:null};buffers[id].peaks=peaksOf(buffers[id].buf);
+  return{id,demo:true,title:'Twinkle, Twinkle (demo)',artist:'Traditional',lyrics:'Twinkle, twinkle, [little star]\nHow I wonder what you are',start:0,end:2}}
+async function init(){
+  const bel=document.getElementById('lb-bundle');let bundle=null;try{if(bel)bundle=JSON.parse(bel.textContent)}catch(e){}
+  if(bundle&&bundle.id&&bundle.id!==await kvGet('bundleId')){try{await applyBundle(bundle);await kvSet('bundleId',bundle.id)}catch(e){}if(S.songs.length)return}
+  const meta=await kvGet('meta');
+  if(meta){S.timerSecs=meta.timerSecs||10;S.shuffle=!!meta.shuffle;S.introName=meta.introName||'';S.timerName=meta.timerName||'';
+    if(meta.players&&meta.players.length)S.players=meta.players.map(p=>({name:p.name,score:0}));
+    for(const s of meta.songs||[]){if(s.demo){const d=addDemo();S.songs.push(Object.assign(d,s,{demo:true}));continue}
+      const bytes=await kvGet('b:'+s.id);if(!bytes)continue;try{await loadSongBuf(s.id,bytes);S.songs.push(s)}catch(e){}}
+    if(S.introName){const b=await kvGet('intro');if(b)try{introBuf=await decode(b);raw.intro=b}catch(e){S.introName=''}else S.introName=''}
+    if(S.timerName){const b=await kvGet('timer');if(b)try{timerBuf=await decode(b);raw.timer=b}catch(e){S.timerName=''}else S.timerName=''}}
+  if(!meta||!meta.seeded){S.songs.push(addDemo());save()}
+  S.sel=S.songs.length?S.songs[0].id:null;
+  renderStage();renderSongs();renderEditor();renderSetup()}
+init();
+})();
+</script>
